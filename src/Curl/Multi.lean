@@ -8,7 +8,13 @@ public section
 
 open Lean
 
-/-! Curl Multi interface -/
+/-!
+# The multi interface
+
+Several easy handles driven together from one thread: add them to a multi handle, then call
+`curl_multi_perform` and `curl_multi_poll` until no transfer is running, and read the outcome
+of each with `curl_multi_info_read`. See <https://curl.se/libcurl/c/libcurl-multi.html>.
+-/
 
 namespace Curl
 
@@ -34,14 +40,16 @@ def curl_multi_add_handle (curlm: Curl.HandleM) (curl: Curl.Handle) : CurlIO Uni
 def curl_multi_remove_handle (curlm: Curl.HandleM) (curl: Curl.Handle) : CurlIO Unit :=
   toInitMError (Extern.curl_multi_remove_handle curlm curl)
 
-/-- Reads/writes available data from each easy handle. -/
+/-- Reads and writes the data available on each easy handle, without blocking. Returns the
+number of transfers still running. -/
 def curl_multi_perform (curlm: Curl.HandleM) : CurlIO Int :=
   toPerformMError (Extern.curl_multi_perform curlm)
 
-/-- Polls on all easy handles in a multi handle, `timeout` in msecs. -/
+/-- Waits until one of the transfers has data to move or `timeout` milliseconds have passed. -/
 def curl_multi_poll (curlm: Curl.HandleM) (timeout : Int) : CurlIO Unit :=
   toPerformMError (Extern.curl_multi_poll curlm timeout)
 
-/-- Read multi stack information. -/
+/-- The messages about finished transfers that are waiting on the multi handle; each names the
+easy handle and its result code. -/
 def curl_multi_info_read (curlm: Curl.HandleM) : CurlIO $ Array CurlMsg :=
   toPerformMError (Extern.curl_multi_info_read curlm)

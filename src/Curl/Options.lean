@@ -4,13 +4,19 @@ public import Curl.CurlM
 
 @[expose] public section
 
-/-! Curl options -/
+/-!
+# Transfer options
+
+The subset of libcurl easy options this library sets by name. Any other option can be set
+through the raw `Curl.Extern.curl_easy_setopt_*` functions with its numeric identifier.
+-/
 
 namespace Curl
 
 open Lean
 
-/-- curl options, see: https://curl.se/libcurl/c/curl_easy_setopt.html -/
+/-- An option of an easy handle with its value, named after the `CURLOPT_*` constant it sets. See
+<https://curl.se/libcurl/c/curl_easy_setopt.html>. -/
 inductive CurlOption  where
   /-- The full URL to get/put -/
   | URL : String → CurlOption
