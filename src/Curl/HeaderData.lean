@@ -2,23 +2,34 @@ module
 
 @[expose] public section
 
-/-! HeaderData utilities -/
+/-!
+# Response headers
+
+`getHeaderData` parses the raw header text collected through `CurlOption.HEADERDATA` into one
+`HeaderData` per HTTP response.
+-/
 
 namespace Curl
 
 open Lean
 
-/-- HTTP header data -/
+/-- The status line and header fields of one HTTP response. -/
 structure HeaderData where
+  /-- The protocol version of the status line, for example `HTTP/1.1`. -/
   version : String
+  /-- The status code, for example `200`. -/
   status : Nat
+  /-- The header fields as (name, value) pairs, last received first. -/
   fields : List (String × String)
 deriving Repr
 
+/-- Prints the version, the status and the fields. -/
 instance : ToString HeaderData where
   toString hd := s!"{hd.version} {hd.status} {hd.fields}"
 
-/-- parse `headerData` from `CurlOption.HEADERDATA`, may contain data from multiple http requests -/
+/-- Parses the header text collected through `CurlOption.HEADERDATA`. The text can hold several
+responses (redirects, or several requests on one buffer); the result lists them last received
+first. -/
 def getHeaderData (headerData : String) : List HeaderData :=
   let splits := headerData.splitOn "\r\n"
   let (hd, arr) :=

@@ -4,13 +4,22 @@ public import Curl.CurlM
 
 @[expose] public section
 
-/-! Curl options -/
+/-!
+# Transfer options
+
+The subset of libcurl easy options this library sets by name. An option outside this subset can
+be set by its numeric identifier only when its value is a number, a string or a list of strings
+(`Curl.Extern.curl_easy_setopt_long`, `curl_easy_setopt_string`, `curl_easy_setopt_strings`).
+The header, write and read callbacks are the only callbacks; any other callback or pointer
+option, such as `CURLOPT_XFERINFOFUNCTION`, cannot be set.
+-/
 
 namespace Curl
 
 open Lean
 
-/-- curl options, see: https://curl.se/libcurl/c/curl_easy_setopt.html -/
+/-- An option of an easy handle with its value, named after the `CURLOPT_*` constant it sets. See
+<https://curl.se/libcurl/c/curl_easy_setopt.html>. -/
 inductive CurlOption  where
   /-- The full URL to get/put -/
   | URL : String → CurlOption

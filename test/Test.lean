@@ -134,6 +134,73 @@ def testCurlMulti (n : Nat ) (verbose : Bool) : IO Unit := do
     unless response = expected do
       throw (IO.Error.userError s!"{test}: {expected} expected, got {response}"))
 
+/-- Resident set size of this process in kB, where `/proc` provides it. -/
+def residentKB : IO (Option Nat) := do
+  try
+    let status ← IO.FS.readFile "/proc/self/status"
+    let some line := status.splitOn "\n" |>.find? (·.startsWith "VmRSS:") | pure none
+    pure (line.splitOn " " |>.filter (· ≠ "") |>.getD 1 "" |>.toNat?)
+  catch _ => pure none
+
+/-- Adds `n` fresh easy handles to a fresh multi handle and returns the easy handles only, so
+the multi handle is dropped with all of them still attached. -/
+def dropSessionWithHandles (n : Nat) : IO (List Handle) := do
+  let curlM ← curl_multi_init
+  let curls ← List.range n |>.mapM (fun _ => curl_easy_init)
+  curls.forM (fun curl => curl_multi_add_handle curlM curl)
+  pure curls
+
+/-- A multi handle dropped with easy handles attached detaches and releases them. -/
+def testCurlMultiDrop (verbose : Bool) : IO Unit := do
+  let test := "testCurlMultiDrop"
+  -- The handles of a dropped session are detached: they run in a new session.
+  let curls ← dropSessionWithHandles 3
+  let pairs ← curls.mapM (fun curl => do
+    let r ← IO.mkRef { : IO.FS.Stream.Buffer}
+    curl_set_option curl (CurlOption.WRITEDATA r)
+    curl_set_option curl (CurlOption.WRITEFUNCTION Curl.writeBytes)
+    pure (r, curl))
+  let expected := "hallo"
+  serveConnections (← curl_multi_init) curls "" (textHandler test expected)
+  pairs.forM (fun (r, _) => do
+    let response := String.fromUTF8! (← r.get).data
+    unless response = expected do
+      throw (IO.Error.userError s!"{test}: {expected} expected, got {response}"))
+  -- They are released too: dropping many sessions does not grow the process.
+  let rounds := 200
+  let handles := 100
+  let _ ← dropSessionWithHandles handles
+  let some before ← residentKB | pure ()
+  for _ in [0:rounds] do
+    let _ ← dropSessionWithHandles handles
+  let some after ← residentKB | pure ()
+  if verbose then IO.println s!"{test}: resident kB {before} -> {after}"
+  -- A leak keeps every easy handle, several kB each; allow 1 kB each.
+  unless after < before + rounds * handles do
+    throw (IO.Error.userError
+      s!"{test}: resident kB grew from {before} to {after} over {rounds * handles} easy handles")
+
+/-- An easy handle rejected by a full multi handle is left detached and usable. -/
+def testCurlMultiCapacity (_verbose : Bool) : IO Unit := do
+  let test := "testCurlMultiCapacity"
+  let capacity := 1024
+  let curlM ← curl_multi_init
+  let curls ← List.range capacity |>.mapM (fun _ => curl_easy_init)
+  curls.forM (fun curl => curl_multi_add_handle curlM curl)
+  let extra ← curl_easy_init
+  let rejected ← try curl_multi_add_handle curlM extra; pure false catch _ => pure true
+  unless rejected do
+    throw (IO.Error.userError s!"{test}: handle {capacity + 1} was accepted")
+  -- The rejected handle is not attached anywhere, so another session accepts it.
+  let other ← curl_multi_init
+  curl_multi_add_handle other extra
+  curl_multi_remove_handle other extra
+  -- Removing a handle frees its slot.
+  let some first := curls.head? | throw (IO.Error.userError s!"{test}: no handles")
+  curl_multi_remove_handle curlM first
+  curl_multi_add_handle curlM extra
+  curl_multi_remove_handle curlM extra
+
 def testGetRequest (verbose : Bool) : IO Unit := do
   let test := "testGetRequest"
   let r ← IO.mkRef { : IO.FS.Stream.Buffer}
@@ -196,6 +263,8 @@ def main (args : List String) : IO UInt32 := do
     let tests : List (String × (Bool → IO Unit)) := [
       ("testPutRequest", testPutRequest),
       ("testCurlMulti", testCurlMulti 10),
+      ("testCurlMultiDrop", testCurlMultiDrop),
+      ("testCurlMultiCapacity", testCurlMultiCapacity),
       ("testGetRequest", testGetRequest),
       ("testPostRequest", testPostRequest)
     ]
