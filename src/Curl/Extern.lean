@@ -9,19 +9,21 @@ public import Curl.Errors
 # Foreign functions
 
 The handle types and the raw libcurl calls, each failing with the numeric libcurl result code.
-`Curl.Easy` and `Curl.Multi` wrap them with `Curl.Error`. The `curl_easy_setopt_*` functions
-take the numeric `CURLOPT_*` identifier, so an option `CurlOption` does not name can still be
-set.
+`Curl.Easy` and `Curl.Multi` wrap them with `Curl.Error`. `curl_easy_setopt_long`, `curl_easy_setopt_string` and `curl_easy_setopt_strings` take the
+numeric `CURLOPT_*` identifier, so a number, string or string-list option that `CurlOption` does
+not name can still be set. Callbacks are limited to the header, write and read functions, each
+with its own setter; no other callback or pointer option can be set.
 -/
 
 namespace Curl
 
-/-- An easy handle: the state of one transfer. libcurl frees it when Lean drops the last
-reference. -/
+/-- An easy handle: the state of one transfer. It is cleaned up when Lean drops the last
+reference, unless it was added to a multi handle: `curl_multi_add_handle` keeps a reference
+that neither removing the handle nor freeing the multi handle gives back. -/
 opaque Handle : Type := Unit
 
-/-- A multi handle: a set of easy handles driven together. libcurl frees it when Lean drops
-the last reference. -/
+/-- A multi handle: a set of easy handles driven together. It is cleaned up when Lean drops the
+last reference; that does not release the easy handles added to it. -/
 opaque HandleM : Type := Unit
 
 /-- The kind of a message read from a multi handle. -/
@@ -92,7 +94,8 @@ opaque curl_easy_setopt_readdata (h : @& Handle) (r: IO.Ref IO.FS.Stream.Buffer)
 @[extern "lean_curl_multi_init"]
 opaque curl_multi_init : EIO UInt32  HandleM
 
-/-- `curl_multi_add_handle`: adds an easy handle to a multi session. -/
+/-- `curl_multi_add_handle`: adds an easy handle to a multi session, which keeps a reference to
+it. A multi handle holds at most 1024 easy handles. -/
 @[extern "lean_curl_multi_add_handle"]
 opaque curl_multi_add_handle (hm : @& HandleM) (h : @& Handle) : EIO UInt32 Unit
 

@@ -11,9 +11,12 @@ open Lean
 /-!
 # The multi interface
 
-Several easy handles driven together from one thread: add them to a multi handle, then call
-`curl_multi_perform` and `curl_multi_poll` until no transfer is running, and read the outcome
-of each with `curl_multi_info_read`. See <https://curl.se/libcurl/c/libcurl-multi.html>.
+Several easy handles driven together from one thread: add them to a multi handle, call
+`curl_multi_perform` and `curl_multi_poll` until no transfer is running, read the outcome of
+each with `curl_multi_info_read`, then take each one out with `curl_multi_remove_handle`.
+
+An easy handle that was added to a multi handle is never cleaned up: adding it keeps a
+reference that neither `curl_multi_remove_handle` nor freeing the multi handle gives back. See <https://curl.se/libcurl/c/libcurl-multi.html>.
 -/
 
 namespace Curl
@@ -32,11 +35,13 @@ private def toPerformMError (act : EIO UInt32 α) : EIO Curl.Error α :=
 def curl_multi_init : CurlIO HandleM :=
   toInitMError Extern.curl_multi_init
 
-/-- Add an easy handle to a multi session. -/
+/-- Adds an easy handle to a multi session, which keeps a reference to it. A multi handle holds
+at most 1024 easy handles. -/
 def curl_multi_add_handle (curlm: Curl.HandleM) (curl: Curl.Handle) : CurlIO Unit :=
   toInitMError (Extern.curl_multi_add_handle curlm curl)
 
-/-- Remove an easy handle from a multi session . -/
+/-- Removes an easy handle from a multi session. The reference `curl_multi_add_handle` took is
+not given back. -/
 def curl_multi_remove_handle (curlm: Curl.HandleM) (curl: Curl.Handle) : CurlIO Unit :=
   toInitMError (Extern.curl_multi_remove_handle curlm curl)
 

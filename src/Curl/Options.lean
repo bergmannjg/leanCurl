@@ -7,8 +7,11 @@ public import Curl.CurlM
 /-!
 # Transfer options
 
-The subset of libcurl easy options this library sets by name. Any other option can be set
-through the raw `Curl.Extern.curl_easy_setopt_*` functions with its numeric identifier.
+The subset of libcurl easy options this library sets by name. An option outside this subset can
+be set by its numeric identifier only when its value is a number, a string or a list of strings
+(`Curl.Extern.curl_easy_setopt_long`, `curl_easy_setopt_string`, `curl_easy_setopt_strings`).
+The header, write and read callbacks are the only callbacks; any other callback or pointer
+option, such as `CURLOPT_XFERINFOFUNCTION`, cannot be set.
 -/
 
 namespace Curl

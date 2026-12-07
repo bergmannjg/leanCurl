@@ -18,15 +18,17 @@ three steps at once. See <https://curl.se/libcurl/c/libcurl-easy.html>.
 
 namespace Curl
 
-/-- The default `CurlOption.WRITEFUNCTION` and `CurlOption.HEADERFUNCTION`: appends the bytes
-libcurl received to the buffer in `r`. -/
+/-- A callback to pass as `CurlOption.WRITEFUNCTION` or `CurlOption.HEADERFUNCTION`: appends the
+bytes libcurl received to the buffer in `r`. It is not installed by default; set it together
+with `CurlOption.WRITEDATA` or `CurlOption.HEADERDATA`. -/
 def writeBytes (r : IO.Ref IO.FS.Stream.Buffer) (bytes : ByteArray) : BaseIO Unit :=
   -- see IO.FS.Stream.ofBuffer
   r.modify fun b =>
     { b with data := bytes.copySlice 0 b.data b.pos bytes.size false, pos := b.pos + bytes.size }
 
-/-- The default `CurlOption.READFUNCTION`: takes up to `n` bytes from the buffer in `r`, starting
-at its position, and advances the position past them. -/
+/-- A callback to pass as `CurlOption.READFUNCTION`: takes up to `n` bytes from the buffer in `r`,
+starting at its position, and advances the position past them. It is not installed by default;
+set it together with `CurlOption.READDATA`. -/
 def readBytes (r : IO.Ref IO.FS.Stream.Buffer) (n : UInt32) : BaseIO ByteArray :=
   -- see IO.FS.Stream.ofBuffer
   r.modifyGet fun b =>
@@ -53,8 +55,8 @@ private def toPerformError (act : EIO UInt32 α) : EIO Curl.Error α :=
 def curl_version : EIO Curl.Error String :=
   toInitError Extern.curl_version
 
-/-- Starts an easy session and returns its handle. The handle is freed when it is no longer
-referenced. -/
+/-- Starts an easy session and returns its handle. The handle is cleaned up when it is no
+longer referenced, unless it was added to a multi handle (see `curl_multi_add_handle`). -/
 def curl_easy_init : CurlIO Handle :=
   toInitError Extern.curl_easy_init
 
