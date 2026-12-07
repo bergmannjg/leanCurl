@@ -134,11 +134,12 @@ def testCurlMulti (n : Nat ) (verbose : Bool) : IO Unit := do
     unless response = expected do
       throw (IO.Error.userError s!"{test}: {expected} expected, got {response}"))
 
-/-- Resident set size of this process in pages, where `/proc` provides it. -/
-def residentPages : IO (Option Nat) := do
+/-- Resident set size of this process in kB, where `/proc` provides it. -/
+def residentKB : IO (Option Nat) := do
   try
-    let statm ← IO.FS.readFile "/proc/self/statm"
-    pure (statm.splitOn " " |>.getD 1 "" |>.toNat?)
+    let status ← IO.FS.readFile "/proc/self/status"
+    let some line := status.splitOn "\n" |>.find? (·.startsWith "VmRSS:") | pure none
+    pure (line.splitOn " " |>.filter (· ≠ "") |>.getD 1 "" |>.toNat?)
   catch _ => pure none
 
 /-- Adds `n` fresh easy handles to a fresh multi handle and returns the easy handles only, so
@@ -169,15 +170,15 @@ def testCurlMultiDrop (verbose : Bool) : IO Unit := do
   let rounds := 200
   let handles := 100
   let _ ← dropSessionWithHandles handles
-  let some before ← residentPages | pure ()
+  let some before ← residentKB | pure ()
   for _ in [0:rounds] do
     let _ ← dropSessionWithHandles handles
-  let some after ← residentPages | pure ()
-  if verbose then IO.println s!"{test}: resident pages {before} -> {after}"
-  -- A leak keeps every easy handle, far more than one page for every four of them.
-  unless after < before + rounds * handles / 4 do
+  let some after ← residentKB | pure ()
+  if verbose then IO.println s!"{test}: resident kB {before} -> {after}"
+  -- A leak keeps every easy handle, several kB each; allow 1 kB each.
+  unless after < before + rounds * handles do
     throw (IO.Error.userError
-      s!"{test}: resident pages grew from {before} to {after} over {rounds * handles} easy handles")
+      s!"{test}: resident kB grew from {before} to {after} over {rounds * handles} easy handles")
 
 /-- An easy handle rejected by a full multi handle is left detached and usable. -/
 def testCurlMultiCapacity (_verbose : Bool) : IO Unit := do
