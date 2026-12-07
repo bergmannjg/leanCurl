@@ -18,12 +18,12 @@ with its own setter; no other callback or pointer option can be set.
 namespace Curl
 
 /-- An easy handle: the state of one transfer. It is cleaned up when Lean drops the last
-reference, unless it was added to a multi handle: `curl_multi_add_handle` keeps a reference
-that neither removing the handle nor freeing the multi handle gives back. -/
+reference. A multi handle holds a reference to each easy handle added to it, until the handle
+is removed or the multi handle is cleaned up. -/
 opaque Handle : Type := Unit
 
 /-- A multi handle: a set of easy handles driven together. It is cleaned up when Lean drops the
-last reference; that does not release the easy handles added to it. -/
+last reference, which detaches and releases the easy handles still added to it. -/
 opaque HandleM : Type := Unit
 
 /-- The kind of a message read from a multi handle. -/
@@ -99,7 +99,8 @@ it. A multi handle holds at most 1024 easy handles. -/
 @[extern "lean_curl_multi_add_handle"]
 opaque curl_multi_add_handle (hm : @& HandleM) (h : @& Handle) : EIO UInt32 Unit
 
-/-- `curl_multi_remove_handle`: removes an easy handle from a multi session. -/
+/-- `curl_multi_remove_handle`: removes an easy handle from a multi session and releases the
+reference the session kept. -/
 @[extern "lean_curl_multi_remove_handle"]
 opaque curl_multi_remove_handle (hm : @& HandleM) (h : @& Handle) : EIO UInt32 Unit
 

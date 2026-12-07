@@ -57,6 +57,14 @@ static void curlm_handle_finalizer(void *h) {
 #if DEBUG
   fprintf(stderr, "curlm_handle_finalizer %p\n", context->curlm);
 #endif
+  // Release every easy handle still attached; libcurl wants them detached before cleanup.
+  for (size_t n = 0; n < sizeof(context->easy_handles) / sizeof(lean_object *); n++) {
+    lean_object *h = context->easy_handles[n];
+    if (h) {
+      curl_multi_remove_handle(context->curlm, context_get_handle(h)->curl);
+      lean_dec(h);
+    }
+  }
   curl_multi_cleanup(context->curlm);
   free(context);
 }
@@ -403,6 +411,7 @@ extern "C" LEAN_EXPORT lean_object * lean_curl_multi_add_handle(b_lean_obj_arg h
     }
 
 	if (!added) {
+      curl_multi_remove_handle(contextm->curlm, context->curl);
       return lean_io_result_mk_error(lean_box(4)); // CURLM_INTERNAL_ERROR
     }
 	lean_inc(h);
@@ -430,6 +439,9 @@ extern "C" LEAN_EXPORT lean_object * lean_curl_multi_remove_handle(b_lean_obj_ar
         deleted = true;
       }
     }
+
+    // Give back the reference lean_curl_multi_add_handle took.
+    if (deleted) lean_dec(h);
 
     return lean_io_result_mk_ok(lean_box(0));
   } else

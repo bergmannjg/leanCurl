@@ -56,7 +56,7 @@ def curl_version : EIO Curl.Error String :=
   toInitError Extern.curl_version
 
 /-- Starts an easy session and returns its handle. The handle is cleaned up when it is no
-longer referenced, unless it was added to a multi handle (see `curl_multi_add_handle`). -/
+longer referenced; a multi handle it was added to counts as a reference. -/
 def curl_easy_init : CurlIO Handle :=
   toInitError Extern.curl_easy_init
 
