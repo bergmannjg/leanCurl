@@ -6,6 +6,15 @@ open Lean
 
 namespace Curl
 
+/-!
+# Errors
+
+The result codes of libcurl and the `Curl.Error` raised by the calls of this library. See
+<https://curl.se/libcurl/c/libcurl-errors.html> for what each code means.
+-/
+
+/-- A result code of the easy interface (`CURLcode`); each constructor carries the name of its
+libcurl constant. `CURLE_UNKNOWN` holds a code this enumeration does not name. -/
 inductive ErrorCode
   | CURLE_OK
   | CURLE_UNSUPPORTED_PROTOCOL
@@ -106,6 +115,7 @@ inductive ErrorCode
   | CURLE_UNKNOWN : UInt32 -> ErrorCode
 deriving BEq, Hashable
 
+/-- Prints the name of the libcurl constant. -/
 instance : ToString ErrorCode where
   toString
     | .CURLE_OK => "CURLE_OK"
@@ -206,6 +216,8 @@ instance : ToString ErrorCode where
     | .CURLE_HTTP3 => "CURLE_HTTP3"
     | .CURLE_UNKNOWN code => s!"CURLE_UNKNOWN, code {code}"
 
+/-- A result code of the multi interface (`CURLMcode`); each constructor carries the name of its
+libcurl constant. `CURLM_UNKNOWN` holds a code this enumeration does not name. -/
 inductive ErrorCodeM
   | CURLM_OK
   | CURLM_BAD_HANDLE
@@ -220,6 +232,7 @@ inductive ErrorCodeM
   | CURLM_UNKNOWN : UInt32 -> ErrorCodeM
 deriving BEq, Hashable
 
+/-- Prints the name of the libcurl constant. -/
 instance : ToString ErrorCodeM where
   toString
     | .CURLM_OK => "CURLM_OK"
@@ -234,16 +247,24 @@ instance : ToString ErrorCodeM where
     | .CURLM_WAKEUP_FAILURE => "CURLM_WAKEUP_FAILURE"
     | .CURLM_UNKNOWN code => s!"CURLM_UNKNOWN, code {code}"
 
+/-- The failure of a libcurl call: the step that failed and the numeric result code libcurl
+returned. Decode the code with `Error.ofCode` (easy interface) or `Error.ofCodeM` (multi). -/
 inductive Error
+  /-- Creating an easy handle or reading the version failed. -/
   | init (code : UInt32)
+  /-- Setting the option with numeric identifier `opt` failed. -/
   | setopt (code : UInt32) (opt : UInt32)
+  /-- An easy transfer failed. -/
   | perform (code : UInt32)
+  /-- Creating a multi handle, or adding or removing an easy handle, failed. -/
   | initM (code : UInt32)
+  /-- Driving, polling or reading the messages of a multi handle failed. -/
   | performM (code : UInt32)
   deriving Inhabited
 
 namespace Error
 
+  /-- The easy-interface result code with number `code`. -/
   def ofCode : UInt32 -> ErrorCode
     | 0 => .CURLE_OK
     | 1 => .CURLE_UNSUPPORTED_PROTOCOL
@@ -343,6 +364,7 @@ namespace Error
     | 95 => .CURLE_HTTP3
     | code => .CURLE_UNKNOWN code
 
+  /-- The multi-interface result code with number `code`. -/
   def ofCodeM : UInt32 -> ErrorCodeM
     | 0 => .CURLM_OK
     | 1 => .CURLM_BAD_HANDLE
@@ -356,6 +378,7 @@ namespace Error
     | 9 => .CURLM_WAKEUP_FAILURE
     | code => .CURLM_UNKNOWN code
 
+  /-- Prints the step that failed and the name of the result code. -/
   instance : ToString Curl.Error where
     toString
       | .init code =>  s!"easy_init failed (error code: {Curl.Error.ofCode code})"

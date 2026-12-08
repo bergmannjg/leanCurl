@@ -8,17 +8,27 @@ public section
 
 open Lean
 
-/-! Curl Easy interface -/
+/-!
+# The easy interface
+
+One blocking transfer per handle: create a handle with `curl_easy_init`, configure it with
+`curl_set_option`, run it with `curl_easy_perform`. `curl_easy_perform_with_options` does the
+three steps at once. See <https://curl.se/libcurl/c/libcurl-easy.html>.
+-/
 
 namespace Curl
 
-/-- default CurlOption.WRITEFUNCTION -/
+/-- A callback to pass as `CurlOption.WRITEFUNCTION` or `CurlOption.HEADERFUNCTION`: appends the
+bytes libcurl received to the buffer in `r`. It is not installed by default; set it together
+with `CurlOption.WRITEDATA` or `CurlOption.HEADERDATA`. -/
 def writeBytes (r : IO.Ref IO.FS.Stream.Buffer) (bytes : ByteArray) : BaseIO Unit :=
   -- see IO.FS.Stream.ofBuffer
   r.modify fun b =>
     { b with data := bytes.copySlice 0 b.data b.pos bytes.size false, pos := b.pos + bytes.size }
 
-/-- default CurlOption.HEADERFUNCTION -/
+/-- A callback to pass as `CurlOption.READFUNCTION`: takes up to `n` bytes from the buffer in `r`,
+starting at its position, and advances the position past them. It is not installed by default;
+set it together with `CurlOption.READDATA`. -/
 def readBytes (r : IO.Ref IO.FS.Stream.Buffer) (n : UInt32) : BaseIO ByteArray :=
   -- see IO.FS.Stream.ofBuffer
   r.modifyGet fun b =>
@@ -41,15 +51,16 @@ private def toPerformError (act : EIO UInt32 α) : EIO Curl.Error α :=
   | EST.Out.error e s => EST.Out.error (Curl.Error.perform e) s
   | EST.Out.ok v s => EST.Out.ok v s
 
-/-- Get curl version -/
+/-- The version string of the libcurl in use. -/
 def curl_version : EIO Curl.Error String :=
   toInitError Extern.curl_version
 
-/-- Start a libcurl easy session -/
+/-- Starts an easy session and returns its handle. The handle is cleaned up when it is no
+longer referenced; a multi handle it was added to counts as a reference. -/
 def curl_easy_init : CurlIO Handle :=
   toInitError Extern.curl_easy_init
 
-/-- Set curl option -/
+/-- Sets one option on an easy handle. Fails with `Curl.Error.setopt` when libcurl refuses it. -/
 def curl_set_option (curl: Curl.Handle) (opt : CurlOption) : CurlIO Unit := do
   --curl opt types
   let lp : UInt32 := 0
@@ -82,11 +93,12 @@ def curl_set_option (curl: Curl.Handle) (opt : CurlOption) : CurlIO Unit := do
   | CurlOption.PASSWORD s => toOptError (Extern.curl_easy_setopt_string curl (sp + 174) s)  (sp + 174)
   | CurlOption.SSH_KNOWNHOSTS s => toOptError (Extern.curl_easy_setopt_string curl (sp + 183) s) (sp + 183)
 
-/-- Perform a network transfer -/
+/-- Runs the transfer configured on `h` and blocks until it ends. Fails with
+`Curl.Error.perform` carrying the libcurl result code. -/
 def curl_easy_perform (h : Handle) : CurlIO Unit :=
   toPerformError (Extern.curl_easy_perform h)
 
-/-- Perform a network transfer -/
+/-- Runs one transfer on a fresh easy handle configured with `options`, set in the order given. -/
 def curl_easy_perform_with_options (options : Array CurlOption) : CurlIO Unit := do
   let curl ← curl_easy_init
   options |> Array.forM (fun option => curl_set_option curl option)
